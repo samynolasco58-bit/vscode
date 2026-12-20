@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { safeStorage as safeStorageElectron, app } from 'electron';
-import { isLinux, isMacintosh, isWindows } from '../../../base/common/platform.js';
-import { KnownStorageProvider, IEncryptionMainService, KEYRING_DECRYPTION_ERROR, PasswordStoreCLIOption } from '../common/encryptionService.js';
+import { isMacintosh, isWindows } from '../../../base/common/platform.js';
+import { KnownStorageProvider, IEncryptionMainService, PasswordStoreCLIOption } from '../common/encryptionService.js';
 import { ILogService } from '../../log/common/log.js';
 
 // These APIs are currently only supported in our custom build of electron so
@@ -44,28 +44,19 @@ export class EncryptionMainService implements IEncryptionMainService {
 	}
 
 	async decrypt(value: string): Promise<string> {
-		let bufferToDecrypt: Buffer;
+		let parsedValue: { data: string };
 		try {
-			const parsedValue: { data: number[] } = JSON.parse(value);
+			parsedValue = JSON.parse(value);
 			if (!parsedValue.data) {
 				throw new Error(`[EncryptionMainService] Invalid encrypted value: ${value}`);
 			}
-			bufferToDecrypt = Buffer.from(parsedValue.data);
-		} catch (e) {
-			this.logService.error(e);
-			throw e;
-		}
+			const bufferToDecrypt = Buffer.from(parsedValue.data);
 
-		try {
 			this.logService.trace('[EncryptionMainService] Decrypting value...');
 			const { result } = await safeStorage.decryptStringAsync(bufferToDecrypt);
 			this.logService.trace('[EncryptionMainService] Decrypted value.');
 			return result;
 		} catch (e) {
-			// On Linux, canceling a keyring unlock can cause a generic decryption failure (#354336).
-			if (isLinux && e instanceof Error) {
-				e.name = KEYRING_DECRYPTION_ERROR;
-			}
 			this.logService.error(e);
 			throw e;
 		}
